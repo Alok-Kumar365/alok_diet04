@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Diet Planner</title>
+    <link rel="stylesheet" href="mystyle.css">
+</head>
+<body>
+
+    <!-- ONBOARDING SECTION -->
+    <div id="onboarding" class="container">
+        <div class="card" style="text-align: center;">
+            <h2>🍎 Smart Diet Planner</h2>
+            <p style="color: #666; margin-top: 10px;">Let's calculate your needs based on BMI.</p>
+        </div>
+        
+        <div class="card">
+            <form id="profileForm">
+                <div class="form-group">
+                    <label>Gender</label>
+                    <select id="gender">
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Age</label>
+                    <input type="number" id="age" required placeholder="e.g., 30">
+                </div>
+                <div class="form-group">
+                    <label>Height (cm)</label>
+                    <input type="number" id="height" required placeholder="e.g., 175">
+                </div>
+                <div class="form-group">
+                    <label>Weight (kg)</label>
+                    <input type="number" id="weight" required placeholder="e.g., 70">
+                </div>
+                <div class="form-group">
+                    <label>Activity Level</label>
+                    <select id="activity">
+                        <option value="1.2">Sedentary (Office Job)</option>
+                        <option value="1.375">Light Exercise (1-3 days)</option>
+                        <option value="1.55">Moderate Exercise (3-5 days)</option>
+                        <option value="1.725">Active (6-7 days)</option>
+                    </select>
+                </div>
+                <button type="submit">Calculate Plan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- DASHBOARD SECTION -->
+    <div id="dashboard" class="container hidden">
+        <header>
+            <h1 id="greeting">Hello!</h1>
+            <button onclick="resetApp()" style="width: auto; padding: 0.5rem; background: #eee; color: #333; font-size: 0.8rem;">⚙️ Reset</button>
+        </header>
+
+        <!-- Stats Card -->
+        <div class="card">
+            <div class="dashboard-header">
+                <h3>Daily Summary</h3>
+                <span id="bmi-badge" style="background: #e0f2fe; color: #0284c7; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem;">BMI: --</span>
+            </div>
+            
+            <div class="calories-display">
+                <svg>
+                    <circle class="circle-bg" cx="60" cy="60" r="54"></circle>
+                    <circle class="circle-progress" cx="60" cy="60" r="54" stroke-dasharray="339.292" stroke-dashoffset="339.292"></circle>
+                </svg>
+                <div class="cal-text">
+                    <h2 id="cal-left">0</h2>
+                    <span>Left</span>
+                </div>
+            </div>
+            <div style="text-align: center; margin-top: 1rem; display: flex; justify-content: space-around;">
+                <div>
+                    <strong id="cal-consumed">0</strong><br><small>Eaten</small>
+                </div>
+                <div>
+                    <strong id="cal-target">2000</strong><br><small>Goal</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div style="display: flex; gap: 10px; margin-bottom: 1rem;">
+            <button class="outline" onclick="generateAutoPlan()">⚡ Auto-Fill Diet (BMI Based)</button>
+            <button class="outline danger" onclick="clearDailyLog()">🗑️ Clear Day</button>
+        </div>
+
+        <!-- Food Log -->
+        <div class="card">
+            <h3>Today's Meals</h3>
+            <div id="meal-list">
+                <!-- Meals injected via JS -->
+                <p style="text-align: center; padding: 20px; color: #999;">No food added yet.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- FLOATING BUTTON -->
+    <button id="addBtn" class="fab hidden" onclick="openFoodModal()">+</button>
+
+    <!-- ADD FOOD MODAL -->
+    <div id="foodModal" class="modal hidden">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3>Add Item</h3>
+                <span onclick="closeFoodModal()" style="cursor: pointer; font-size: 1.5rem;">&times;</span>
+            </div>
+
+            <!-- Tabs inside modal -->
+            <div style="display: flex; gap: 10px; margin-bottom: 1rem;">
+                <button onclick="switchFoodView('library')" id="btn-library" style="padding: 0.5rem;">Library</button>
+                <button onclick="switchFoodView('custom')" id="btn-custom" class="outline" style="padding: 0.5rem;">Create New</button>
+            </div>
+
+            <!-- Library View -->
+            <div id="view-library">
+                <input type="text" id="searchFood" placeholder="Search food..." onkeyup="renderFoodLibrary()" style="margin-bottom: 1rem;">
+                <div class="food-grid" id="food-grid">
+                    <!-- Grid Items injected JS -->
+                </div>
+            </div>
+
+            <!-- Create Custom View -->
+            <div id="view-custom" class="hidden">
+                <div class="form-group">
+                    <label>Food Name</label>
+                    <input type="text" id="custom-name">
+                </div>
+                <div class="form-group">
+                    <label>Calories</label>
+                    <input type="number" id="custom-cal">
+                </div>
+                <div class="form-group">
+                    <label>Image URL (Optional)</label>
+                    <input type="text" id="custom-img" placeholder="https://...">
+                </div>
+                <button onclick="saveCustomFood()">Save & Add</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        const defaultFoods = [
+            { name: "Oatmeal & Berries", cal: 300, img: "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=150&q=80" },
+            { name: "Grilled Chicken Salad", cal: 450, img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=150&q=80" },
+            { name: "Avocado Toast", cal: 350, img: "https://images.unsplash.com/photo-1588137372308-15f75323ca8d?w=150&q=80" },
+            { name: "Greek Yogurt", cal: 120, img: "https://images.unsplash.com/photo-1488477181946-6428a0291777?w=150&q=80" },
+            { name: "Banana", cal: 105, img: "https://images.unsplash.com/photo-1571771896612-6184e9085faa?w=150&q=80" },
+            { name: "Salmon & Veggies", cal: 500, img: "https://images.unsplash.com/photo-1467003909585-2f8a7270028d?w=150&q=80" },
+            { name: "Protein Shake", cal: 180, img: "https://images.unsplash.com/photo-1515516089376-88db1e26e9c0?w=150&q=80" },
+            { name: "Apple", cal: 95, img: "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=150&q=80" }
+        ];
+
+        let appData = {
+            profile: null, // Stores weight, height, targetCal
+            dailyLog: [],  // Today's eaten foods
+            customFoods: [] // User created foods
+        };
+
+        // --- INITIALIZATION ---
+        window.onload = function() {
+            const savedData = localStorage.getItem('dietPlannerData');
+            if (savedData) {
+                appData = JSON.parse(savedData);
+                if(appData.profile) {
+                    showDashboard();
+                }
+            }
+        };
+
+        function saveData() {
+            localStorage.setItem('dietPlannerData', JSON.stringify(appData));
+            updateDashboardUI();
+        }
+
+        // --- PROFILE & BMI LOGIC ---
+        document.getElementById('profileForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const gender = document.getElementById('gender').value;
+            const age = parseInt(document.getElementById('age').value);
+            const h = parseInt(document.getElementById('height').value);
+            const w = parseInt(document.getElementById('weight').value);
+            const activity = parseFloat(document.getElementById('activity').value);
+
+            // BMR Calculation (Mifflin-St Jeor)
+            let bmr = (10 * w) + (6.25 * h) - (5 * age);
+            bmr += (gender === 'male') ? 5 : -161;
+
+            const tdee = Math.round(bmr * activity);
+            
+            // Calculate BMI
+            const bmi = (w / ((h/100) * (h/100))).toFixed(1);
+            let goal = "Maintain";
+            let targetCal = tdee;
+
+            // Simple Logic: If BMI > 25 (Overweight), create deficit.
+            if(bmi > 25) {
+                targetCal = tdee - 500;
+                goal = "Lose Weight";
+            } else if (bmi < 18.5) {
+                targetCal = tdee + 300;
+                goal = "Gain Weight";
+            }
+
+            appData.profile = {
+                targetCal: targetCal,
+                bmi: bmi,
+                goal: goal,
+                weight: w
+            };
+
+            saveData();
+            showDashboard();
+        });
+
+        function showDashboard() {
+            document.getElementById('onboarding').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('addBtn').classList.remove('hidden');
+            
+            document.getElementById('bmi-badge').innerText = `BMI: ${appData.profile.bmi} (${appData.profile.goal})`;
+            updateDashboardUI();
+        }
+
+        // --- DASHBOARD UI ---
+        function updateDashboardUI() {
+            const consumed = appData.dailyLog.reduce((acc, item) => acc + parseInt(item.cal), 0);
+            const target = appData.profile.targetCal;
+            const left = target - consumed;
+
+            // Text Updates
+            document.getElementById('cal-consumed').innerText = consumed;
+            document.getElementById('cal-target').innerText = target;
+            document.getElementById('cal-left').innerText = left;
+
+            // Progress Ring Animation
+            const circle = document.querySelector('.circle-progress');
+            const radius = circle.r.baseVal.value;
+            const circumference = 2 * Math.PI * radius;
+            const percent = Math.min(consumed / target, 1);
+            const offset = circumference - (percent * circumference);
+            circle.style.strokeDashoffset = offset;
+            
+            // Color logic for ring
+            if(consumed > target) circle.style.stroke = "#ef4444"; // Red if over
+            else circle.style.stroke = "#10b981"; // Green
+
+            renderDailyLog();
+        }
+
+        function renderDailyLog() {
+            const list = document.getElementById('meal-list');
+            list.innerHTML = "";
+
+            if(appData.dailyLog.length === 0) {
+                list.innerHTML = '<p style="text-align: center; padding: 20px; color: #999;">No food added yet.</p>';
+                return;
+            }
+
+            appData.dailyLog.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'meal-item';
+                div.innerHTML = `
+                    <img src="${item.img || 'https://via.placeholder.com/50'}" alt="${item.name}">
+                    <div class="meal-info">
+                        <div>${item.name}</div>
+                        <small style="color:#888">${item.cal} kcal</small>
+                    </div>
+                    <div class="remove-btn" onclick="removeFood(${index})">&times;</div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // --- FOOD LOGIC ---
+        function openFoodModal() {
+            document.getElementById('foodModal').classList.remove('hidden');
+            switchFoodView('library');
+            renderFoodLibrary();
+        }
+
+        function closeFoodModal() {
+            document.getElementById('foodModal').classList.add('hidden');
+        }
+
+        function switchFoodView(view) {
+            const libDiv = document.getElementById('view-library');
+            const custDiv = document.getElementById('view-custom');
+            const btnLib = document.getElementById('btn-library');
+            const btnCust = document.getElementById('btn-custom');
+
+            if(view === 'library') {
+                libDiv.classList.remove('hidden');
+                custDiv.classList.add('hidden');
+                btnLib.classList.remove('outline');
+                btnCust.classList.add('outline');
+                btnLib.style.background = "var(--primary)";
+                btnLib.style.color = "white";
+                btnCust.style.background = "transparent";
+                btnCust.style.color = "var(--primary)";
+            } else {
+                libDiv.classList.add('hidden');
+                custDiv.classList.remove('hidden');
+                btnLib.classList.add('outline');
+                btnCust.classList.remove('outline');
+                btnCust.style.background = "var(--primary)";
+                btnCust.style.color = "white";
+                btnLib.style.background = "transparent";
+                btnLib.style.color = "var(--primary)";
+            }
+        }
+
+        function renderFoodLibrary() {
+            const grid = document.getElementById('food-grid');
+            grid.innerHTML = "";
+            const search = document.getElementById('searchFood').value.toLowerCase();
+            
+            // Combine default and custom foods
+            const allFoods = [...appData.customFoods, ...defaultFoods];
+
+            allFoods.forEach(food => {
+                if(food.name.toLowerCase().includes(search)) {
+                    const card = document.createElement('div');
+                    card.className = 'food-card';
+                    card.innerHTML = `
+                        <img src="${food.img}" alt="${food.name}">
+                        <div class="food-card-body">
+                            <strong>${food.name}</strong><br>
+                            <small>${food.cal} kcal</small>
+                        </div>
+                    `;
+                    card.onclick = () => {
+                        addFoodToLog(food);
+                        closeFoodModal();
+                    };
+                    grid.appendChild(card);
+                }
+            });
+        }
+
+        function addFoodToLog(food) {
+            appData.dailyLog.push(food);
+            saveData();
+        }
+
+        function removeFood(index) {
+            appData.dailyLog.splice(index, 1);
+            saveData();
+        }
+
+        function saveCustomFood() {
+            const name = document.getElementById('custom-name').value;
+            const cal = parseInt(document.getElementById('custom-cal').value);
+            let img = document.getElementById('custom-img').value;
+
+            if(!name || !cal) return alert("Please enter name and calories");
+            if(!img) img = "https://via.placeholder.com/150?text=" + name;
+
+            const newFood = { name, cal, img };
+            appData.customFoods.push(newFood);
+            
+            // Reset form
+            document.getElementById('custom-name').value = "";
+            document.getElementById('custom-cal').value = "";
+            document.getElementById('custom-img').value = "";
+
+            alert("Food Created!");
+            switchFoodView('library');
+            renderFoodLibrary();
+            saveData();
+        }
+
+        // --- AUTO PLAN LOGIC ---
+        function generateAutoPlan() {
+            if(!confirm("This will replace your current daily log with a suggested plan based on your calorie target. Continue?")) return;
+
+            const target = appData.profile.targetCal;
+            let currentSum = 0;
+            const newLog = [];
+
+            // Simple algorithm to fill calories from default list
+            // 1. Breakfast
+            newLog.push(defaultFoods[0]); // Oatmeal
+            currentSum += defaultFoods[0].cal;
+
+            // 2. Lunch
+            newLog.push(defaultFoods[1]); // Chicken Salad
+            currentSum += defaultFoods[1].cal;
+
+            // 3. Dinner
+            newLog.push(defaultFoods[5]); // Salmon
+            currentSum += defaultFoods[5].cal;
+
+            // 4. Fill remaining with Snacks
+            while(currentSum < target - 100) {
+                // Random snack
+                const snack = defaultFoods[Math.floor(Math.random() * defaultFoods.length)];
+                if(currentSum + snack.cal <= target + 50) { // allowance range
+                    newLog.push(snack);
+                    currentSum += snack.cal;
+                } else {
+                    break;
+                }
+            }
+
+            appData.dailyLog = newLog;
+            saveData();
+        }
+
+        function clearDailyLog() {
+            if(confirm("Clear all food for today?")) {
+                appData.dailyLog = [];
+                saveData();
+            }
+        }
+
+        function resetApp() {
+            if(confirm("This will delete your profile and all data. Start over?")) {
+                localStorage.removeItem('dietPlannerData');
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
